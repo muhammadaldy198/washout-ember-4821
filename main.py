@@ -5,18 +5,20 @@ close, over the Christmas stretch when Solana flow runs thin. Nothing
 here fits a schedule to the practice window. The bot holds cash until
 one of two observable flow events appears in bars it has already seen:
 
-1. Capitulation reclaim. A symbol more than ten percent below its
-   trailing twenty-four-hour high, already turning up over three hours
-   and not still dropping on the last bar, is bought at the full
-   twenty-five percent weight cap, at most four at a time. Forced
-   sellers into thin holiday pools overshoot; reclaim and short-cover
-   flow then mean-reverts. Each position carries a six percent hard
-   stop, a trailing take-profit that arms above four percent, and a
+1. Confirmed capitulation reclaim. A symbol more than ten percent
+   below its trailing twenty-four-hour high, already climbing more
+   than one percent over three hours and not still dropping on the
+   last bar, is bought at the full twenty-five percent weight cap, at
+   most four at a time. The confirmation gate keeps the bot out of
+   falling knives that have not actually turned. Forced sellers into
+   thin holiday pools overshoot; reclaim and short-cover flow then
+   mean-reverts. Each position carries a six percent hard stop, a
+   trailing take-profit that arms above six percent, and a
    thirty-six-hour time exit.
 
 2. Confirmed basket trend. If the equal-weight basket is up more than
    one percent over twelve hours at a twelve-bar check, the bot scales
-   toward seventy-five percent gross across all seven symbols, so a
+   toward ninety percent gross across all seven symbols, so a
    straight-up final is ridden rather than watched from cash and the
    entry can still clear the buy-and-hold bar. The sleeve is cut when
    the basket rolls over.
@@ -41,12 +43,13 @@ WASH_DEPTH = 0.10      # capitulation: >10% under the trailing 24h high
 SLOT_WEIGHT = 0.25     # full-size slot at the per-symbol weight cap
 MAX_SLOTS = 4
 HARD_STOP = 0.06       # per-position stop
-TAKE_ARM = 0.04        # trailing take-profit arms above this gain
-TRAIL_GAP = 0.025      # exit this far under the position peak
+TAKE_ARM = 0.06        # trailing take-profit arms above this gain
+TRAIL_GAP = 0.035      # exit this far under the position peak
 MAX_HOLD = 36          # hours; a reclaim runs one to two days
 EQUITY_BRAKE = 0.10    # drawdown brake, guardrail is 0.25
 TREND_B12 = 0.01       # basket +1% over 12h confirms the trend sleeve
-TREND_GROSS = 0.75
+TREND_GROSS = 0.90
+CONFIRM_R3 = 0.01      # reclaim must already climb >1% over 3h
 CHECK_EVERY = 12
 BUY_SLIP_BPS = 300
 SELL_SLIP_BPS = 500
@@ -150,7 +153,7 @@ class ReclaimBot:
                     wash = 1.0 - hist[-1] / high24 if high24 else 0.0
                     r3 = hist[-1] / hist[-4] - 1.0
                     r1 = hist[-1] / hist[-2] - 1.0
-                    if wash > WASH_DEPTH and r3 > 0.0 and r1 > -0.01:
+                    if wash > WASH_DEPTH and r3 > CONFIRM_R3 and r1 > -0.01:
                         score = wash * (1.0 + min(r3 * 8.0, 1.0))
                         cands.append((score, sym))
                 cands.sort(reverse=True)
