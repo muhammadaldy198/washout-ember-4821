@@ -89,6 +89,8 @@ class ReclaimBot:
         symbols = [s["symbol"] for s in state.hello["symbols"]]
         age = state.seq - state.warmup_bars
         equity = state.equity
+        if equity <= 0:
+            return []
         if self.peak_equity is None:
             self.peak_equity = equity
         self.peak_equity = max(self.peak_equity, equity)
@@ -159,7 +161,10 @@ class ReclaimBot:
                 slots = MAX_SLOTS - open_count
                 spent = 0
                 for _score, sym in cands[:max(slots, 0)]:
-                    spend = int(min(SLOT_WEIGHT * equity, state.cash - spent))
+                    # Never promise more cash than the account holds,
+                    # even if equity marks a position above its cost.
+                    spend = int(min(SLOT_WEIGHT * equity,
+                                    state.cash - spent, state.cash))
                     room = int(0.25 * equity) - self.held_value(state, sym)
                     spend = min(spend, max(room, 0))
                     if spend > 200_000_000:
