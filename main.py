@@ -13,17 +13,18 @@ one of two observable flow events appears in bars it has already seen:
    falling knives that have not actually turned. Forced sellers into
    thin holiday pools overshoot; reclaim and short-cover flow then
    mean-reverts. Each position carries a six percent hard stop, a
-   trailing take-profit that arms above six percent, and a
-   thirty-six-hour time exit.
+   hard eight percent bank, a trailing take-profit that arms above
+   five percent with a two percent trail, and a sixty-hour time
+   exit so a slow reclaim is not cut before it finishes.
 
 2. Confirmed basket trend. If the equal-weight basket is up more than
-   one percent over twelve hours at a twelve-bar check, the bot scales
-   toward ninety percent gross across all seven symbols, so a
+   point nine percent over twelve hours at a twelve-bar check, the
+   bot scales toward eighty-nine percent gross across all seven symbols, so a
    straight-up final is ridden rather than watched from cash and the
    entry can still clear the buy-and-hold bar. The sleeve is cut when
    the basket rolls over.
 
-A ten percent equity brake flattens everything and stands the bot down
+A twelve percent equity brake flattens everything and stands the bot down
 until equity recovers near its peak, far inside the twenty-five
 percent drawdown guardrail. Late trade-count insurance adds small
 positions in a dead window so the eight-trade minimum still clears.
@@ -43,12 +44,13 @@ WASH_DEPTH = 0.10      # capitulation: >10% under the trailing 24h high
 SLOT_WEIGHT = 0.25     # full-size slot at the per-symbol weight cap
 MAX_SLOTS = 4
 HARD_STOP = 0.06       # per-position stop
-TAKE_ARM = 0.06        # trailing take-profit arms above this gain
-TRAIL_GAP = 0.035      # exit this far under the position peak
-MAX_HOLD = 36          # hours; a reclaim runs one to two days
-EQUITY_BRAKE = 0.10    # drawdown brake, guardrail is 0.25
-TREND_B12 = 0.01       # basket +1% over 12h confirms the trend sleeve
-TREND_GROSS = 0.90
+TAKE_ARM = 0.05        # trailing take-profit arms above this gain
+TRAIL_GAP = 0.02      # exit this far under the position peak
+MAX_HOLD = 60          # hours; a slow reclaim needs the full window
+BANK_TAKE = 0.08       # hard bank: lock an 8% reclaim, do not round-trip it
+EQUITY_BRAKE = 0.12    # drawdown brake, guardrail is 0.25
+TREND_B12 = 0.009       # basket +1% over 12h confirms the trend sleeve
+TREND_GROSS = 0.89
 CONFIRM_R3 = 0.01      # reclaim must already climb >1% over 3h
 CHECK_EVERY = 12
 BUY_SLIP_BPS = 300
@@ -125,6 +127,8 @@ class ReclaimBot:
                 reason = "brake"
             elif ret < -HARD_STOP:
                 reason = "stop"
+            elif ret > BANK_TAKE and sym not in self.sleeve:
+                reason = "bank"
             elif ret > TAKE_ARM and close < self.peak_price[sym] * (1.0 - TRAIL_GAP):
                 reason = "trail"
             elif (sym in self.sleeve and age >= CHECK_EVERY
